@@ -14,6 +14,7 @@ use std::sync::{
 };
 
 use phoenix_hook::image::Image;
+use phoenix_runtime::VoiceJoinOrigin;
 use phoenix_sigs::locate::voice_join;
 
 /// Detour slots; builds have one join function from 2.0 and two before.
@@ -28,6 +29,8 @@ type JoinFn = unsafe extern "C" fn(usize, usize, usize, usize, usize, usize);
 static WASM_ACTIVE: AtomicBool = AtomicBool::new(false);
 static READY: AtomicBool = AtomicBool::new(false);
 static CHANNEL_ARG: AtomicUsize = AtomicUsize::new(1);
+/// [`voice_join::VoiceJoin::opens_arg`], or `usize::MAX` on builds without it.
+static OPENS_ARG: AtomicUsize = AtomicUsize::new(usize::MAX);
 static ORIG_JOINS: [OnceLock<JoinFn>; MAX_SLOTS] = [const { OnceLock::new() }; MAX_SLOTS];
 
 /// Hooks the join functions from [`crate::prepare`], before Discord's threads
@@ -40,7 +43,10 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
          return;
       },
    };
-   if found.channel_arg >= ARGS || found.joins.len() > MAX_SLOTS {
+   if found.channel_arg >= ARGS
+      || found.opens_arg.is_some_and(|arg| arg >= ARGS)
+      || found.joins.len() > MAX_SLOTS
+   {
       log::warn!(
          "voice join: {} joins with the channel at argument {} do not fit the detours",
          found.joins.len(),
@@ -49,6 +55,9 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
       return;
    }
    CHANNEL_ARG.store(found.channel_arg, Ordering::Relaxed);
+   if let Some(opens) = found.opens_arg {
+      OPENS_ARG.store(opens, Ordering::Relaxed);
+   }
 
    let mut hooked = 0;
    for (slot, &addr) in found.joins.iter().enumerate() {
@@ -80,17 +89,28 @@ pub fn set_wasm_active(active: bool) {
    WASM_ACTIVE.store(active, Ordering::Release);
 }
 
-fn allow(channel_id: u64) -> bool {
+fn allow(channel_id: u64, origin: Option<VoiceJoinOrigin>) -> bool {
    if !WASM_ACTIVE.load(Ordering::Acquire) {
       return true;
    }
-   std::panic::catch_unwind(|| phoenix_runtime::wasm_voice_join(channel_id)).unwrap_or(true)
+   std::panic::catch_unwind(|| phoenix_runtime::wasm_voice_join(channel_id, origin))
+      .unwrap_or(true)
+}
+
+/// The join's origin from its opens-the-channel flag, a bool in the low byte.
+fn origin(args: &[usize; ARGS]) -> Option<VoiceJoinOrigin> {
+   let opens = args.get(OPENS_ARG.load(Ordering::Relaxed))?.to_le_bytes()[0];
+   Some(if opens == 0 {
+      VoiceJoinOrigin::Channel
+   } else {
+      VoiceJoinOrigin::Button
+   })
 }
 
 fn run_join(slot: usize, args: [usize; ARGS]) {
    let original = *ORIG_JOINS[slot].wait();
    let channel_id = args[CHANNEL_ARG.load(Ordering::Relaxed)] as u64;
-   if !allow(channel_id) {
+   if !allow(channel_id, origin(&args)) {
       return;
    }
    let [a0, a1, a2, a3, a4, a5] = args;

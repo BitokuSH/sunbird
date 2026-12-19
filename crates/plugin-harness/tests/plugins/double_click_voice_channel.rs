@@ -28,13 +28,13 @@ scenario!(takes_a_slow_second_click_as_a_first, |app| {
    assert!(!app.joins_voice(voice));
 });
 
-scenario!(hints_at_a_single_click_once_asked_to, |app| {
+scenario!(joins_from_a_button_on_one_press, |app| {
    let voice = app.server().channel();
-   assert!(!app.joins_voice(voice));
-   assert!(app.joins_voice(voice));
-   assert_eq!(app.toasts(), [""; 0]);
 
-   app.setting("showHint").switch(true);
+   assert!(app.joins_voice_by_button(voice));
    assert!(!app.joins_voice(voice));
-   assert_eq!(app.toasts(), ["Double-click to join voice channel"]);
+});
+
+scenario!(skips_the_switch_confirmation, |app| {
+   assert!(app.skips_voice_switch_confirmation());
 });

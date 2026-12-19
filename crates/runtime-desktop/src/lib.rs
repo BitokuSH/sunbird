@@ -126,6 +126,8 @@ mod views;
 mod voice;
 #[cfg(any(x86_desktop, arm64_desktop))]
 mod voice_join;
+#[cfg(any(x86_desktop, arm64_desktop))]
+mod voice_switch;
 #[cfg(all(target_os = "linux", x86_desktop))] mod wheel;
 #[cfg(all(target_os = "linux", x86_desktop))] mod window_track;
 
@@ -609,6 +611,8 @@ pub fn prepare(home: &Path) -> Result<(), Error> {
    feature("gif_paste", || gif_paste::install(&image, &ix));
    #[cfg(any(x86_desktop, arm64_desktop))]
    feature("voice_join", || voice_join::install(&image, &ix));
+   #[cfg(any(x86_desktop, arm64_desktop))]
+   feature("voice_switch", || voice_switch::install(&image, &ix));
    feature("stream", || stream::install(&image, &ix));
    feature("codecs", || codecs::install(&image, &ix));
    #[cfg(all(target_os = "linux", x86_desktop))]
@@ -1355,6 +1359,22 @@ impl Platform for Desktop {
       #[cfg(not(any(x86_desktop, arm64_desktop)))]
       {
          let _ = on;
+         Err(UiRefusal::NotOnThisPlatform)
+      }
+   }
+
+   fn skip_voice_switch_confirmation(&self, skip: bool) -> Result<(), UiRefusal> {
+      #[cfg(any(x86_desktop, arm64_desktop))]
+      {
+         if skip && !voice_switch::ready() {
+            return Err(UiRefusal::NotFoundInThisBuild);
+         }
+         voice_switch::set_skip(skip);
+         Ok(())
+      }
+      #[cfg(not(any(x86_desktop, arm64_desktop)))]
+      {
+         let _ = skip;
          Err(UiRefusal::NotOnThisPlatform)
       }
    }

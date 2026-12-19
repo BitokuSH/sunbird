@@ -736,12 +736,23 @@ pub fn wasm_double_tap(message: &str, modifiers: Option<TapModifiers>) -> Option
    wasm::actions::double_tapped(message, modifiers)
 }
 
+/// Where a voice join started, as `ui.voice-join-origin`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceJoinOrigin {
+   /// A click on the channel itself, like a channel list row.
+   Channel,
+   /// A button that joins and opens the channel, like an activity card's Join.
+   Button,
+}
+
 /// Asks wasm plugins registered with `ui.hook-voice-join-requests` whether joining
-/// `channel` should proceed. Blocks on each plugin in turn; returns `false` if
-/// any plugin cancels the join.
+/// `channel` should proceed.
+///
+/// Skips plugins registered for other origins when the build tells `origin`.
+/// Blocks on each plugin in turn; returns `false` if any plugin cancels the join.
 #[must_use]
-pub fn wasm_voice_join(channel: u64) -> bool {
-   wasm::actions::voice_join(channel)
+pub fn wasm_voice_join(channel: u64, origin: Option<VoiceJoinOrigin>) -> bool {
+   wasm::actions::voice_join(channel, origin)
 }
 
 /// Sends a DM list header interaction event to the active layout owner plugin.

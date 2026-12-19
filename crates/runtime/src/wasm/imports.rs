@@ -1994,6 +1994,7 @@ pub enum Mounted {
    Shortcut(u64),
    DoubleTap(u64),
    VoiceJoin(u64),
+   VoiceSwitchSkip(u64),
    Click(u64),
    Page(u64),
    FolderIcon(u64),
@@ -2022,6 +2023,7 @@ impl Drop for Mounted {
          },
          Self::DoubleTap(id) => actions::remove_tap(id),
          Self::VoiceJoin(id) => actions::remove_voice_join(id),
+         Self::VoiceSwitchSkip(id) => actions::remove_voice_switch_skip(id),
          Self::Click(id) => actions::remove_click(id),
          Self::Page(id) => pages::close(id),
          Self::FolderIcon(id) => {
@@ -2758,6 +2760,22 @@ impl Guest {
          .map(|node| Arc::clone(&node.0))
          .map_err(|_| ui::UiError::NotOnThisPlatform)
    }
+
+   fn voice_join_hook(
+      &mut self,
+      tag: u32,
+      origins: Option<Vec<ui::VoiceJoinOrigin>>,
+   ) -> Result<Resource<Mounted>, ui::UiError> {
+      if !self.voice_handler {
+         return Err(ui::UiError::Invalid);
+      }
+      let id = next_id();
+      actions::add_voice_join(id, self.session.clone(), tag, origins)?;
+      self
+         .table
+         .push(Mounted::VoiceJoin(id))
+         .map_err(|_| ui::UiError::Failed)
+   }
 }
 
 impl ui::HostMounted for Guest {
@@ -2869,14 +2887,23 @@ impl ui::Host for Guest {
    }
 
    fn hook_voice_join_requests(&mut self, tag: u32) -> Result<Resource<Mounted>, ui::UiError> {
-      if !self.voice_handler {
-         return Err(ui::UiError::Invalid);
-      }
+      self.voice_join_hook(tag, None)
+   }
+
+   fn hook_voice_join_requests_from(
+      &mut self,
+      tag: u32,
+      origins: Vec<ui::VoiceJoinOrigin>,
+   ) -> Result<Resource<Mounted>, ui::UiError> {
+      self.voice_join_hook(tag, Some(origins))
+   }
+
+   fn skip_voice_switch_confirmation(&mut self) -> Result<Resource<Mounted>, ui::UiError> {
       let id = next_id();
-      actions::add_voice_join(id, self.session.clone(), tag)?;
+      actions::add_voice_switch_skip(id)?;
       self
          .table
-         .push(Mounted::VoiceJoin(id))
+         .push(Mounted::VoiceSwitchSkip(id))
          .map_err(|_| ui::UiError::Failed)
    }
 

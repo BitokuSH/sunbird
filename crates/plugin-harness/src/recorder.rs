@@ -842,6 +842,12 @@ impl Platform for Recorder {
       Ok(())
    }
 
+   fn skip_voice_switch_confirmation(&self, skip: bool) -> Result<(), UiRefusal> {
+      self.asked(format!("skip_voice_switch_confirmation {skip:?}"), Host::desktop_ui)?;
+      self.set("voice switch confirmation skipped".to_owned(), skip);
+      Ok(())
+   }
+
    fn themes(&self) -> Result<Vec<ThemeInfo>, LookError> {
       self.asked("themes".to_owned(), Host::desktop_look)?;
       Ok(Vec::new())

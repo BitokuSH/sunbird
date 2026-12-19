@@ -4,7 +4,9 @@
 //! `"join voice"` label. From 2.0 that function starts the
 //! `run<account_join_op_then<join_voice_channel_with>>` op itself, a few calls
 //! up from the op (one more on macOS arm64), and takes the channel id as
-//! `arg1`. Before 2.0 it calls a direct `join_voice_channel` function, two
+//! `arg1`, with `arg2` set when the join also opens the channel (measured on
+//! 2.0.101652: 0 from a channel list click, 1 from an activity card's Join).
+//! Before 2.0 it calls a direct `join_voice_channel` function, two
 //! calls up from its `account_op_async` op, which takes the channel id as
 //! `arg4`. Either returns `()` and owns nothing, so returning early cancels
 //! the join.
@@ -25,7 +27,7 @@ use crate::{
 
 /// Prefix of the `run<account_join_op_then<join_voice_channel_with<...>>>`
 /// type name, from 2.0.
-const JOIN_VOICE_RUN_OP: &[u8] = b"discord_desktop_voice::voice::op_runner::run<discord_desktop_voice::voice::op_runner::account_join_op_then<discord_desktop_voice::voice::joins::join_voice_channel_with";
+pub(crate) const JOIN_VOICE_RUN_OP: &[u8] = b"discord_desktop_voice::voice::op_runner::run<discord_desktop_voice::voice::op_runner::account_join_op_then<discord_desktop_voice::voice::joins::join_voice_channel_with";
 /// Prefix of the `account_op_async<join_voice_channel<...>>` type name, before
 /// 2.0.
 const JOIN_VOICE_OP: &[u8] =
@@ -49,6 +51,9 @@ pub struct VoiceJoin {
    pub joins:       Vec<usize>,
    /// Argument index of the channel id: 1 from 2.0, 4 before.
    pub channel_arg: usize,
+   /// From 2.0, the bool argument set when the join also opens the channel,
+   /// as an activity card's Join does and a channel list click does not.
+   pub opens_arg:   Option<usize>,
 }
 
 /// Locates the join functions a sidebar voice channel click reaches.
@@ -67,6 +72,7 @@ pub fn voice_join(ix: &Index<'_>) -> Found<VoiceJoin> {
       return Ok(VoiceJoin {
          joins,
          channel_arg: 1,
+         opens_arg: Some(2),
       });
    }
    let joins = async_joins(ix, &labelled)?;
@@ -74,6 +80,7 @@ pub fn voice_join(ix: &Index<'_>) -> Found<VoiceJoin> {
       return Ok(VoiceJoin {
          joins,
          channel_arg: 4,
+         opens_arg: None,
       });
    }
    Err("no \"join voice\" function reaches a join_voice_channel op".to_owned())

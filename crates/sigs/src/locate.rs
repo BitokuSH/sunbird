@@ -126,6 +126,8 @@ pub mod voice_controls;
 #[cfg(desktop_locators)]
 pub mod voice_join;
 #[cfg(desktop_locators)]
+pub mod voice_switch;
+#[cfg(desktop_locators)]
 pub mod titlebar;
 #[cfg(desktop_locators)]
 pub mod tokio;
@@ -854,6 +856,17 @@ pub const LOCATORS: &[Locator] = &[
             hookable(ix, join)?;
          }
          Ok(format!("{found:x?}"))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
+      name:     "voice switch confirm",
+      families: DESKTOP,
+      run:      |ix| {
+         match voice_switch::switch_confirm(ix)? {
+            voice_switch::SwitchConfirm::Check(check) => hookable(ix, check),
+            found @ voice_switch::SwitchConfirm::BeforeJoinOps => Ok(format!("{found:?}")),
+         }
       },
    },
    #[cfg(desktop_locators)]

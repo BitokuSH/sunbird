@@ -493,6 +493,20 @@ interface ui {
    /// Asks `voice-join-handler.on-voice-join-request` each time the user picks a voice channel
    /// to join on desktop, before Discord connects. Desktop only.
    hook-voice-join-requests: func(tag: u32) -> result<mounted, ui-error>;
+   /// Where a voice join started, told apart by whether Discord also opens the channel.
+   enum voice-join-origin {
+      /// A click on the channel itself, like a row in the channel list.
+      channel,
+      /// A button that joins and opens the channel, like the Join on an activity card.
+      button,
+   }
+   /// `hook-voice-join-requests` for joins started from one of `origins`. Builds that cannot tell
+   /// origins apart ask for every join. Desktop only.
+   hook-voice-join-requests-from: func(tag: u32, origins: list<voice-join-origin>) -> result<mounted, ui-error>;
+   /// While mounted, Discord switches to another voice channel without asking "switch voice
+   /// channel?" first, so a join hook sees the click itself instead of the confirm press. Desktop
+   /// only.
+   skip-voice-switch-confirmation: func() -> result<mounted, ui-error>;
    /// A user panel showing `panel`, or hidden until its first `update` with `none`. Desktop
    /// only.
    add-user-panel: func(panel: option<panel>) -> result<user-panel, ui-error>;

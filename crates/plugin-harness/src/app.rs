@@ -31,6 +31,7 @@ use phoenix_runtime::{
    PluginState,
    Rendered,
    Tweak,
+   VoiceJoinOrigin,
    arguments::Input,
    discord::{
       self,
@@ -1608,7 +1609,19 @@ impl App {
    /// Whether a click on voice channel `channel` joins it.
    #[must_use]
    pub fn joins_voice(&self, channel: Channel) -> bool {
-      phoenix_runtime::wasm_voice_join(channel.0)
+      phoenix_runtime::wasm_voice_join(channel.0, Some(VoiceJoinOrigin::Channel))
+   }
+
+   /// Whether an activity card's Join button joins `channel`.
+   #[must_use]
+   pub fn joins_voice_by_button(&self, channel: Channel) -> bool {
+      phoenix_runtime::wasm_voice_join(channel.0, Some(VoiceJoinOrigin::Button))
+   }
+
+   /// Whether Discord switches voice channels without asking first.
+   #[must_use]
+   pub fn skips_voice_switch_confirmation(&self) -> bool {
+      RECORDER.kept().contains("voice switch confirmation skipped")
    }
 
    /// The panel the plugin draws above the account's own, when it draws one.

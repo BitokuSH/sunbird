@@ -341,6 +341,20 @@ struct VoiceJoin {
    id:      u64,
    session: Weak<Session>,
    tag:     u32,
+   /// The origins asked about, or every one.
+   origins: Option<Vec<ui::VoiceJoinOrigin>>,
+}
+
+impl VoiceJoin {
+   fn asks(&self, origin: Option<crate::VoiceJoinOrigin>) -> bool {
+      let (Some(origins), Some(known)) = (&self.origins, origin) else {
+         return true;
+      };
+      origins.contains(&match known {
+         crate::VoiceJoinOrigin::Channel => ui::VoiceJoinOrigin::Channel,
+         crate::VoiceJoinOrigin::Button => ui::VoiceJoinOrigin::Button,
+      })
+   }
 }
 
 static VOICE_JOINS: Mutex<Vec<VoiceJoin>> = Mutex::new(Vec::new());
@@ -351,13 +365,19 @@ pub(crate) fn add_voice_join(
    id: u64,
    session: Weak<Session>,
    tag: u32,
+   origins: Option<Vec<ui::VoiceJoinOrigin>>,
 ) -> Result<(), ui::UiError> {
    let platform = crate::platform().ok_or(ui::UiError::NotOnThisPlatform)?;
    let mut hooks = lock(&VOICE_JOINS);
    if hooks.is_empty() {
       platform.voice_joins(true).map_err(refusal)?;
    }
-   hooks.push(VoiceJoin { id, session, tag });
+   hooks.push(VoiceJoin {
+      id,
+      session,
+      tag,
+      origins,
+   });
    drop(hooks);
    Ok(())
 }
@@ -373,9 +393,9 @@ pub(crate) fn remove_voice_join(id: u64) {
 }
 
 #[must_use]
-pub fn voice_join(channel: u64) -> bool {
+pub fn voice_join(channel: u64, origin: Option<crate::VoiceJoinOrigin>) -> bool {
    let hooks = lock(&VOICE_JOINS).clone();
-   for hook in hooks {
+   for hook in hooks.into_iter().filter(|hook| hook.asks(origin)) {
       let Some(session) = hook.session.upgrade() else {
          continue;
       };
@@ -395,6 +415,32 @@ pub fn voice_join(channel: u64) -> bool {
       }
    }
    true
+}
+
+/// Mounts holding `ui.skip-voice-switch-confirmation`.
+static VOICE_SWITCH_SKIPS: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+/// Holds the list while it turns the platform's skip on, as [`add_voice_join`]
+/// does.
+pub(crate) fn add_voice_switch_skip(id: u64) -> Result<(), ui::UiError> {
+   let platform = crate::platform().ok_or(ui::UiError::NotOnThisPlatform)?;
+   let mut skips = lock(&VOICE_SWITCH_SKIPS);
+   if skips.is_empty() {
+      platform.skip_voice_switch_confirmation(true).map_err(refusal)?;
+   }
+   skips.push(id);
+   drop(skips);
+   Ok(())
+}
+
+pub(crate) fn remove_voice_switch_skip(id: u64) {
+   let mut skips = lock(&VOICE_SWITCH_SKIPS);
+   skips.retain(|&skip| skip != id);
+   if skips.is_empty()
+      && let Some(platform) = crate::platform()
+   {
+      let _ = platform.skip_voice_switch_confirmation(false);
+   }
 }
 
 /// Plugins asking about single clicks, as `(mount id, session, tag)`.

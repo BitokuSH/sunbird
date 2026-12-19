@@ -1321,6 +1321,11 @@ pub trait Platform: Sync {
       Err(UiRefusal::NotOnThisPlatform)
    }
 
+   /// Skips or restores Discord's "switch voice channel?" confirmation.
+   fn skip_voice_switch_confirmation(&self, _skip: bool) -> Result<(), UiRefusal> {
+      Err(UiRefusal::NotOnThisPlatform)
+   }
+
    /// Turns single clicks on messages on or off. On, each reaches
    /// [`crate::wasm_message_click`].
    fn message_clicks(&self, _on: bool) -> Result<(), UiRefusal> {
